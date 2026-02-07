@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-6">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yangfan's Quest | Ph.D. Level Statistician & AI Engineer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Quicksand:wght@700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* 1. 基础全局样式 - 保持蓝白格像素艺术 */
+        body { 
+            font-family: 'Quicksand', sans-serif; 
+            background-color: #88aaee;
+            background-image: 
+                linear-gradient(45deg, #7799dd 25%, transparent 25%), 
+                linear-gradient(-45deg, #7799dd 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #7799dd 75%), 
+                linear-gradient(-45deg, transparent 75%, #7799dd 75%);
+            background-size: 40px 40px;
+            background-position: 0 0, 0 20px, 20px 20px, 20px 0;
+            color: #1a1a1a;
+            scroll-behavior: smooth;
+        }
+
+        .pixel-font { font-family: 'Press Start 2P', cursive; }
+        .rpg-window { 
+            background: #ffffff; 
+            border: 6px solid #000; 
+            box-shadow: 12px 12px 0px rgba(0,0,0,0.3);
+            image-rendering: pixelated;
+            position: relative;
+        }
+
+        /* 2. 玩家状态 HUD */
+        .stats-hud {
+            background: #222;
+            border: 4px solid #fff;
+            color: #0f0;
+            padding: 24px;
+            box-shadow: 8px 8px 0px #000;
+        }
+
+        .exp-bar-container {
+            height: 16px;
+            background: #444;
+            border: 3px solid #fff;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        .exp-bar-fill { height: 100%; background: #0f0; transition: width 1.5s cubic-bezier(0.1, 0.7, 1.0, 0.1); }
+
+        /* 3. 老虎机组件 */
+        .slot-machine { background: #f8fafc; border: 6px solid #000; border-radius: 24px; position: relative; padding: 25px; box-shadow: 0 10px 0 #000; }
+        .slot-display { background: #1e293b; color: #ffcf33; font-family: 'Fira Code', monospace; height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 4px solid #000; padding: 20px; text-align: center; font-size: 1.2rem; }
+        .lever-arm { width: 18px; height: 90px; background: #475569; border-radius: 9px; transform-origin: bottom; transition: 0.3s; border: 4px solid #000; }
+        .lever-ball { width: 45px; height: 45px; background: #ef4444; border-radius: 50%; position: absolute; top: -30px; left: -14px; border: 4px solid #000; }
+        .pulling .lever-arm { transform: rotateX(150deg); }
+
+        /* 4. 🎮 拟物手柄 (呼吸灯优化版) */
+        .controller-wrap {
+            position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+            width: 360px; height: 220px;
+            filter: drop-shadow(15px 15px 25px rgba(0,0,0,0.5));
+        }
+
+        .controller-body { width: 100%; height: 100%; }
+        
+        .overlay-ui {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; pointer-events: none;
+        }
+
+        .light-bar { 
+            width: 90px; 
+            height: 5px; 
+            background: radial-gradient(circle, #54a0ff 0%, #3b82f6 100%); 
+            margin-bottom: 15px; 
+            border-radius: 3px; 
+            box-shadow: 0 0 12px #3b82f6, 0 0 4px #54a0ff;
+            animation: breathing-glow 3s infinite ease-in-out; 
+        }
+
+        @keyframes breathing-glow {
+            0%, 100% { opacity: 0.4; transform: scaleX(0.95); box-shadow: 0 0 5px #3b82f6; }
+            50% { opacity: 1; transform: scaleX(1.05); box-shadow: 0 0 18px #3b82f6, 0 0 8px #54a0ff; }
+        }
+
+        .button-layer { pointer-events: auto; display: flex; justify-content: space-between; width: 100%; align-items: center; padding: 0 15px; margin-top: 15px; }
+        
+        .d-pad { display: grid; grid-template-columns: 32px 32px 32px; grid-template-rows: 32px 32px 32px; gap: 3px; }
+        .d-btn { 
+            background: #1a1a1a; border: 2px solid #000; color: #fff; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 10px;
+            transition: 0.1s; box-shadow: inset 0 2px 4px rgba(255,255,255,0.1);
+        }
+        .d-btn:active { transform: scale(0.9); }
+        .d-up { grid-column: 2; border-radius: 6px 6px 2px 2px; }
+        .d-down { grid-column: 2; grid-row: 3; border-radius: 2px 2px 6px 6px; }
+
+        .ps-cluster { display: grid; grid-template-columns: 38px 38px; gap: 12px; }
+        .sym-btn {
+            width: 38px; height: 38px; border-radius: 50%; border: 3px solid #000;
+            background: #1a1a1a; font-size: 16px; font-weight: bold; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: 0.1s;
+            position: relative;
+        }
+        .sym-btn:active { transform: scale(0.9); }
+        .sym-btn:hover::after {
+            content: attr(data-label); position: absolute; top: -45px;
+            background: #fbbf24; color: #000; font-size: 8px; padding: 4px 8px;
+            border-radius: 4px; white-space: nowrap; border: 2px solid #000; font-weight: 800;
+        }
+
+        /* 5. 交互动画与数学层 */
+        .insight-panel { max-height: 0; overflow: hidden; transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1); background: #fdfdfd; }
+        .insight-open .insight-panel { max-height: 2500px; padding: 2rem; border-top: 4px solid #000; }
+
+        .math-overlay { position: absolute; inset: 0; opacity: 0; transition: 0.5s; pointer-events: none; overflow: hidden; z-index: 1; }
+        .rigor-active .math-overlay { opacity: 1; }
+        .math-item { color: rgba(14, 165, 233, 0.15); font-size: 14px; position: absolute; white-space: nowrap; }
+
+        .skill-tag { 
+            background: #000; color: #fff; padding: 4px 8px; font-size: 8px; 
+            font-family: 'Press Start 2P'; border-left: 4px solid #0f0; margin: 4px; display: inline-block;
+        }
+        .nav-anchor { scroll-margin-top: 100px; }
+    </style>
+</head>
+<body class="p-4 md:p-12 pb-64">
+
+    <header id="top" class="max-w-7xl mx-auto mt-12 mb-24 flex flex-col md:flex-row gap-10 items-start">
+        <div class="rpg-window p-8 flex-1 w-full">
+            <p class="pixel-font text-[10px] mb-6 text-blue-600 uppercase tracking-widest">Profile_Loaded: Yangfan_Cui.exe</p>
+            <h1 class="text-4xl md:text-7xl font-black italic uppercase tracking-tighter mb-6 leading-none">
+                YANGFAN <span class="text-blue-600">CUI</span>
+            </h1>
+            <p class="text-3xl font-bold text-slate-500 italic mb-10">Phd in Applied Math. | Bridging Stochastic Rigor & AI Engineering at Scale</p>
+            
+            <div class="flex flex-wrap gap-6">
+                <a href="https://www.linkedin.com/in/yangfan-cui" target="_blank" class="pixel-font text-[10px] bg-blue-600 text-white p-5 border-4 border-black hover:bg-white hover:text-blue-600 transition shadow-[6px_6px_0_#000]">LINKEDIN</a>
+                <a href="https://github.com/yc3201" target="_blank" class="pixel-font text-[10px] bg-slate-800 text-white p-5 border-4 border-black hover:bg-white hover:text-slate-800 transition shadow-[6px_6px_0_#000]">GITHUB</a>
+                <a href="Yangfan Cui_Resume.pdf" target="_blank" class="pixel-font text-[10px] bg-yellow-400 text-black p-5 border-4 border-black hover:bg-white transition shadow-[6px_6px_0_#000]">GET_RESUME_LIT</a>
+            </div>
+        </div>
+
+        <div class="stats-hud w-full md:w-[300px]">
+            <p class="pixel-font text-[10px] mb-6 text-white border-b-2 border-white pb-2">PLAYER_STATISTICS</p>
+            <div class="mb-6">
+                <div class="flex justify-between text-[9px] pixel-font mb-3"><span>PhD_RESEARCH_XP</span><span>97%</span></div>
+                <div class="exp-bar-container"><div class="exp-bar-fill" style="width: 97%;"></div></div>
+                <p class="text-[6px] pixel-font text-slate-400 mt-2 italic">Expected Graduation: May 2026</p>
+            </div>
+            <p class="pixel-font text-[10px] mb-4 text-yellow-400 uppercase italic">Active_Buffs:</p>
+            <ul class="text-[10px] pixel-font space-y-4 leading-relaxed list-inside">
+                <li>✦ OOS R² BOOST +16.7%</li>
+                <li>✦ AWS NEPTUNE GRAPH SOUL</li>
+                <li>✦ HAZARD_AWARE_BANDIT_LOGIC</li>
+                <li>✦ RE-ACT_AGENT_ARCHITECT</li>
+            </ul>
+        </div>
+    </header>
+
+    <section class="max-w-3xl mx-auto mb-48 relative">
+        <h2 class="text-center pixel-font text-[18px] mb-8 flex items-center justify-center gap-4">
+            Test the "Multi-Armed Bandit" <span style="font-size: 32px;">🎰</span>
+        </h2>
+        <div class="slot-machine" id="machine">
+            <div class="slot-display" id="display">
+                <span style="font-size: 4rem; display: block; margin-bottom: 10px;">🎰</span>
+                PULL THE LEVER TO EXPLORE ACHIEVEMENTS!
+            </div>
+            <div class="lever-container absolute right-[-60px] top-[50px] cursor-pointer" onclick="pullLever()">
+                <div class="lever-arm" id="arm"><div class="lever-ball"></div></div>
+            </div>
+        </div>
+        <p class="text-center text-[18px] text-slate-600 mt-8 font-black uppercase tracking-[0.4em]">A Real MAB Logic: Exploiting Achievements, Exploring Potential</p>
+    </section>
+
+    <main class="max-w-7xl mx-auto space-y-64">
+        
+        <div id="experience_group" class="nav-anchor">
+            <div class="flex items-center gap-6 mb-16">
+                <span class="text-6xl">⚔️</span>
+                <h2 class="pixel-font text-[20px] uppercase border-b-8 border-black">Quest: Industry_Domination</h2>
+            </div>
+
+            <section id="work" class="expand-container scroll-mt-24 mb-32">
+                <div class="rpg-window p-12">
+                    <div class="flex flex-col md:flex-row justify-between mb-12 border-b-4 border-dashed border-slate-200 pb-8">
+                        <div>
+                            <h3 class="text-5xl font-black italic text-orange-600 uppercase mb-2">StepStone Group</h3>
+                            <p class="font-bold text-slate-400 uppercase text-sm tracking-widest italic">AI Research & Quant Intern // San Diego, CA</p>
+                        </div>
+                        <span class="pixel-font text-[10px] bg-slate-900 text-white p-5 h-fit shadow-[6px_6px_0_#orange]">JUN - AUG 2025</span>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-2 gap-16 mb-12">
+                        <div class="space-y-8 text-slate-600 font-medium italic text-lg leading-relaxed">
+                            <p>Designed and productionized machine learning systems for valuation prediction targeting private market assets under extremely noisy and sparse data environments.</p>
+                            <p>Improved out-of-sample R² by 16.7% and reduced MAPE by 15% through robust feature engineering and portfolio-level backtesting.</p>
+                        </div>
+                        <div class="rpg-window bg-orange-50 p-10 flex flex-col justify-center text-center border-orange-200">
+                            <span class="pixel-font text-5xl text-orange-600" id="r2-val">0.0%</span>
+                            <p class="pixel-font text-[10px] mt-6 italic uppercase tracking-widest">OOS_R²_BOOST_UNLOCKED</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleInsight('work')" class="pixel-font text-[11px] border-4 border-black p-6 w-full hover:bg-orange-500 hover:text-white transition uppercase shadow-[8px_8px_0_#000]">Read_System_Architecture_Logs ↓</button>
+                </div>
+                <div class="insight-panel rpg-window border-t-0">
+                    <div class="space-y-8 text-sm italic leading-loose">
+                        <p>✦ <strong>Knowledge Graph RAG:</strong> Architected a cloud-based system using <strong>AWS Neptune</strong> to support large-scale entity resolution and relationship extraction across funds, GPs, and portfolio companies.</p>
+                        <p>✦ <strong>End-to-End Pipelines:</strong> Implemented scalable data pipelines for ingestion, transformation, and indexing, enabling rapid deployment of ML-driven analytics.</p>
+                        <p>✦ <strong>Collaboration:</strong> Translated ambiguous problem statements from investment teams into testable mathematical models and production-ready codebases.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="buttonwood" class="scroll-mt-24 mb-32">
+                <div class="rpg-window p-12 bg-slate-50">
+                    <div class="flex flex-col md:flex-row justify-between mb-12">
+                        <div>
+                            <h3 class="text-4xl font-black italic text-slate-700 uppercase mb-2">Buttonwood Network</h3>
+                            <p class="font-bold text-slate-400 uppercase text-sm italic">Data Scientist // New York, NY</p>
+                        </div>
+                        <span class="pixel-font text-[10px] bg-slate-300 text-slate-700 p-5 h-fit">JUL 2019 - JUL 2020</span>
+                    </div>
+                    <div class="space-y-8 text-slate-600 font-medium italic text-lg leading-relaxed">
+                        <p>✦ Engineered scalable Python-based data pipelines to crawl, preprocess, and store large-scale financial and textual datasets for downstream analytics.</p>
+                        <p>✦ Built NLP systems using <strong>BERT</strong> and <strong>LSTM</strong> for semantic filtering and hierarchical clustering to improve information retrieval efficiency for investors.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="projects_group" class="nav-anchor">
+            <div class="flex items-center gap-6 mb-16">
+                <span class="text-6xl">🤖</span>
+                <h2 class="pixel-font text-[20px] uppercase border-b-8 border-black">Quest: Agentic_Intelligence</h2>
+            </div>
+
+            <section id="agent" class="expand-container scroll-mt-24 mb-32">
+                <div class="rpg-window p-12 bg-indigo-50/20 border-indigo-900">
+                    <h3 class="text-4xl font-black italic text-indigo-700 uppercase mb-6">Intelligent Travel Assistant</h3>
+                    <p class="text-xl font-bold text-slate-500 italic mb-12">Autonomous Planning via Hierarchical Multi-Agent ReAct Flow</p>
+                    
+                    <div class="bg-white border-4 border-black p-8 mb-12 shadow-[10px_10px_0_#000]">
+                        <p class="pixel-font text-[9px] mb-8 text-indigo-600 underline tracking-tighter">AGENT_WORKFLOW_FRAMEWORK.LOG</p>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 text-center">
+                            <div class="p-4 border-2 border-indigo-100 bg-slate-50 italic text-[11px]"><span class="font-bold block mb-2">1. PERCEPTION</span>NLP Intent Parsing & Global Constraints</div>
+                            <div class="p-4 border-4 border-indigo-500 bg-indigo-50 font-bold text-[11px]"><span class="block mb-2">2. REASONING</span>ReAct Loop: Thought -> Action -> Obs</div>
+                            <div class="p-4 border-2 border-indigo-100 bg-slate-50 italic text-[11px]"><span class="font-bold block mb-2">3. EXECUTION</span>Multi-Tool API Orchestration (Flight/Hotel)</div>
+                            <div class="p-4 border-2 border-indigo-100 bg-slate-50 italic text-[11px]"><span class="font-bold block mb-2">4. CRITIC</span>Self-Correction & Itinerary Synthesis</div>
+                        </div>
+                    </div>
+
+                    <p class="text-slate-700 italic font-medium text-lg leading-relaxed mb-12">Built an interactive data analysis and planning tool using <strong>Streamlit</strong> and local LLMs. This system translates complex queries into executable workflows, enabling automated visualization and statistical summaries on arbitrary datasets.</p>
+                    <button onclick="toggleInsight('agent')" class="pixel-font text-[11px] border-4 border-black p-6 w-full bg-white hover:bg-indigo-600 hover:text-white transition uppercase shadow-[8px_8px_0_#000]">View_Agentic_Runtime ↓</button>
+                </div>
+                <div class="insight-panel rpg-window border-t-0">
+                    <div class="space-y-6 text-sm italic">
+                        <p>✦ <strong>Tool Orchestration:</strong> The system identifies multi-tool dependencies autonomously (e.g., matching flight timestamps with hotel availability) and handles dynamic error recovery.</p>
+                        <p>✦ <strong>Statistical Reasoning:</strong> Beyond simple chat, the agent performs automated EDA, generating distribution plots and correlation matrices from raw CSV/SQL inputs.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="recsys" class="scroll-mt-24 mb-32">
+                <div class="rpg-window p-12 bg-emerald-50 border-emerald-900">
+                    <h3 class="text-4xl font-black italic text-emerald-700 uppercase mb-4">Sequential Recommendation Quest</h3>
+                    <p class="font-bold text-slate-500 italic mb-10">Temporal Behavior Capture via LSTM Architectures</p>
+                    <div class="space-y-8 text-slate-700 font-medium italic text-lg leading-relaxed">
+                        <p>✦ Implemented sequential recommendation models using <strong>LSTM-based architectures</strong> to capture long-term and short-term temporal user behaviors.</p>
+                        <p>✦ Designed and optimized exploration-exploitation mechanisms, successfully benchmarking performance against <strong>LinUCB</strong> baselines to verify click-through-rate improvements.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="lab_group" class="nav-anchor">
+            <div class="flex items-center gap-6 mb-16">
+                <span class="text-6xl">🔬</span>
+                <h2 class="pixel-font text-[20px] uppercase border-b-8 border-black">Quest: Stochastic_Research</h2>
+            </div>
+
+            <section id="lab" class="expand-container scroll-mt-24 mb-32">
+                <div class="flex justify-between items-center mb-10">
+                    <h3 class="pixel-font text-[14px] uppercase text-blue-700 underline decoration-4">Boss_Battle: Censored_Bandits</h3>
+                    <div class="flex items-center gap-4 bg-white border-4 border-black px-5 py-3">
+                        <span class="pixel-font text-[9px]">RIGOR_MODE</span>
+                        <label class="inline-flex relative items-center cursor-pointer">
+                            <input type="checkbox" onchange="toggleRigor(this)" class="sr-only peer">
+                            <div class="w-12 h-6 bg-slate-200 border-2 border-black rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-black after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+                </div>
+                <div class="rpg-window p-12 relative overflow-hidden" id="phd-card">
+                    <div class="math-overlay" id="phd-math"></div>
+                    <div class="relative z-10">
+                        <p class="text-sm font-black text-slate-400 uppercase mb-10 italic tracking-[0.2em]">NCSU Ph.D. Thesis Focus (2024 - Present)</p>
+                        <div class="space-y-8 text-xl font-medium italic leading-relaxed text-slate-700 mb-12">
+                            <p>Designing online decision-making algorithms based on <strong>UCB (Upper Confidence Bound)</strong> and RL principles tailored for environments with censored, delayed, and adaptively collected feedback.</p>
+                            <p>Integrating <strong>Survival Analysis</strong> (Kaplan-Meier & Cox Proportional Hazards) into sequential decision systems to recalibrate optimism under uncertainty.</p>
+                        </div>
+                        
+                        <p class="pixel-font text-[8px] text-blue-600 mb-6 underline">CAMPAIGN_CHRONICLES (CONFERENCES):</p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+                            <div class="rpg-window bg-white p-6 border-2 shadow-[4px_4px_0_#3b82f6]">
+                                <p class="pixel-font text-[7px] text-blue-600 mb-3 uppercase">ENAR 2026 @ INDY</p>
+                                <p class="text-[11px] italic font-bold">Scheduled Talk: Hazard-aware Cox-UCB for Clinical Trials</p>
+                            </div>
+                            <div class="rpg-window bg-white p-6 border-2 shadow-[4px_4px_0_#f97316]">
+                                <p class="pixel-font text-[7px] text-orange-600 mb-3 uppercase">ARKANSAS 2025</p>
+                                <p class="text-[11px] italic font-bold">Talk: Convergence Bounds of KM-UCB in Stochastic Bandits</p>
+                            </div>
+                            <div class="rpg-window bg-white p-6 border-2 shadow-[4px_4px_0_#10b981]">
+                                <p class="pixel-font text-[7px] text-green-600 mb-3 uppercase">JMM 2025 @ SEATTLE</p>
+                                <p class="text-[11px] italic font-bold">Joint Mathematics Meetings: Engagement & Optimization</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleInsight('lab')" class="pixel-font text-[11px] border-4 border-black p-6 w-full bg-white hover:bg-cyan-600 hover:text-white transition uppercase shadow-[8px_8px_0_#000]">Unlock_Theoretical_Proofs ↓</button>
+                    </div>
+                </div>
+                <div class="insight-panel rpg-window border-t-0">
+                    <p class="text-sm italic leading-loose">✦ Conducted large-scale simulations and empirical validation on real-world datasets to evaluate regret, robustness, and statistical efficiency against traditional UCB benchmarks.</p>
+                </div>
+            </section>
+
+            <section id="nyu" class="scroll-mt-24 mb-32">
+                <div class="rpg-window p-12 bg-amber-50 border-amber-900">
+                    <h3 class="text-4xl font-black italic text-amber-700 uppercase mb-6 underline decoration-amber-200 decoration-8">RL for Volatility Trading</h3>
+                    <p class="text-sm font-bold text-slate-400 uppercase mb-10 italic">NYU Master's Thesis (2018 - 2019)</p>
+                    <div class="space-y-8 text-xl font-medium italic leading-relaxed text-slate-700">
+                        <p>✦ Built a reinforcement learning framework for trading volatility-linked instruments under non-stationary market dynamics.</p>
+                        <p>✦ Modeled term structure dynamics via <strong>VAR (Vector Autoregression)</strong> to reconstruct constant-maturity VIX futures and inform state representations.</p>
+                        <p>✦ Applied <strong>Q-learning</strong> to optimize sequential trading decisions under high market uncertainty and regime shifts.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="skills_group" class="nav-anchor">
+            <div class="flex items-center gap-6 mb-16">
+                <span class="text-6xl">🌲</span>
+                <h2 class="pixel-font text-[20px] uppercase border-b-8 border-black">Quest: Mastery_Tree</h2>
+            </div>
+
+            <section class="rpg-window p-12 bg-[#1a1a1a] text-white mb-32">
+                <div class="grid md:grid-cols-3 gap-12">
+                    <div>
+                        <p class="pixel-font text-[10px] text-blue-400 mb-8 uppercase underline decoration-2">Programming</p>
+                        <div class="flex flex-wrap"><span class="skill-tag">Python</span><span class="skill-tag">SQL</span><span class="skill-tag">MATLAB</span><span class="skill-tag">R</span><span class="skill-tag">Java (Familiar)</span></div>
+                    </div>
+                    <div>
+                        <p class="pixel-font text-[10px] text-orange-400 mb-8 uppercase underline decoration-2">Technologies</p>
+                        <div class="flex flex-wrap"><span class="skill-tag">PyTorch</span><span class="skill-tag">TensorFlow</span><span class="skill-tag">XGBoost</span><span class="skill-tag">AWS Neptune</span><span class="skill-tag">Streamlit</span><span class="skill-tag">Git</span></div>
+                    </div>
+                    <div>
+                        <p class="pixel-font text-[10px] text-emerald-400 mb-8 uppercase underline decoration-2">Concepts</p>
+                        <div class="flex flex-wrap"><span class="skill-tag">ML Systems</span><span class="skill-tag">Online Learning</span><span class="skill-tag">Reinforcement Learning</span><span class="skill-tag">Uncertainty Modeling</span><span class="skill-tag">Large-Scale Exp</span><span class="skill-tag">Cloud Systems</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="edu" class="scroll-mt-24 pb-48">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                    <div class="rpg-window p-12 bg-cyan-50 border-cyan-900">
+                        <div class="flex items-center gap-4 mb-6"><span class="text-4xl">🎓</span><h4 class="text-3xl font-black italic uppercase">NC State University</h4></div>
+                        <p class="font-bold text-slate-500 italic mb-4 text-lg">Ph.D. in Applied Mathematics</p>
+                        <p class="pixel-font text-[10px] text-blue-700 border-2 border-blue-700 p-2 inline-block">GPA: 3.9 / 4.0 </p>
+                        <p class="text-xs mt-6 font-black italic text-slate-400">Sep 2021 — May 2026 (Expected)</p>
+                    </div>
+                    <div class="rpg-window p-12 bg-orange-50 border-orange-900">
+                        <div class="flex items-center gap-4 mb-6"><span class="text-4xl">📜</span><h4 class="text-3xl font-black italic uppercase">New York University</h4></div>
+                        <p class="font-bold text-slate-500 italic mb-4 text-lg">M.S. in Financial Engineering</p>
+                        <p class="pixel-font text-[10px] text-orange-700 border-2 border-orange-700 p-2 inline-block">GPA: 3.8 / 4.0 </p>
+                        <p class="text-xs mt-6 font-black italic text-slate-400">Sep 2017 — May 2019</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="mt-40 pb-40 text-center">
+        <div class="pixel-font text-[4rem] md:text-[12rem] text-white opacity-40 select-none italic uppercase leading-none">GRAD '26</div>
+        <p class="pixel-font text-[10px] mt-8 text-slate-700">Calculated Precision // Yangfan Cui // North Carolina State University</p>
+    </footer>
+
+    <div class="controller-wrap">
+        <svg class="controller-body" viewBox="0 0 400 240">
+            <path d="M40,30 Q200,10 360,30 Q410,30 400,90 L380,180 Q370,220 320,210 L280,180 Q200,195 120,180 L80,210 Q30,220 20,180 L0,90 Q-10,30 40,30 Z" fill="#2d3436" stroke="#000" stroke-width="6" />
+            <rect x="110" y="50" width="180" height="90" rx="8" fill="#1e272e" stroke="#555" stroke-width="2" />
+        </svg>
+        
+        <div class="overlay-ui">
+            <div class="light-bar"></div>
+            <div class="button-layer">
+                <div class="d-pad">
+                    <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="d-btn d-up">▲</button>
+                    <button onclick="window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'})" class="d-btn d-down">▼</button>
+                </div>
+
+                <div class="flex gap-4">
+                    <button onclick="window.open('https://www.linkedin.com/in/yangfan-cui')" class="pixel-font text-[7px] text-white border-b-2 border-white pb-1">SHARE</button>
+                    <button onclick="window.open('https://github.com/yc3201')" class="pixel-font text-[7px] text-white border-b-2 border-white pb-1">OPTS</button>
+                </div>
+
+                <div class="ps-cluster">
+                    <div onclick="document.getElementById('lab_group').scrollIntoView()" class="sym-btn" style="color:#10b981" data-label="RESEARCH">△</div>
+                    <div onclick="document.getElementById('projects_group').scrollIntoView()" class="sym-btn" style="color:#f59e0b" data-label="PROJECTS">□</div>
+                    <div onclick="document.getElementById('skills_group').scrollIntoView()" class="sym-btn" style="color:#ef4444" data-label="MASTERY">○</div>
+                    <div onclick="document.getElementById('experience_group').scrollIntoView()" class="sym-btn" style="color:#3b82f6" data-label="XP_QUEST">✖</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function pullLever() {
+            const m = document.getElementById('machine');
+            const d = document.getElementById('display');
+            const rewards = [
+                "<span style='font-size: 2.5rem;'>🏆</span> Milestone: OOS R² +16.7% @ StepStone",
+                "<span style='font-size: 2.5rem;'>🧪</span> Skill Unlocked: KM-UCB Convergence Logic",
+                "<span style='font-size: 2.5rem;'>🧠</span> Campaign: ENAR 2026 Indianapolis Speaker",
+                "<span style='font-size: 2.5rem;'>🤖</span> Project: Multi-Agent ReAct System Synthesis",
+                "<span style='font-size: 2.5rem;'>📈</span> Mastery: RL Framework for VIX Trading",
+                "<span style='font-size: 2.5rem;'>🎓</span> Academic: 3.9 Ph.D. GPA @ NCSU"
+            ];
+            document.querySelector('.lever-arm').parentElement.classList.add('pulling');
+            d.innerHTML = "<span class='animate-pulse text-2xl'>ROLLING...</span>";
+            setTimeout(() => {
+                document.querySelector('.lever-arm').parentElement.classList.remove('pulling');
+                d.innerHTML = rewards[Math.floor(Math.random() * rewards.length)];
+            }, 600);
+        }
+
+        function toggleInsight(id) {
+            const el = document.getElementById(id);
+            const isOpen = el.classList.contains('insight-open');
+            document.querySelectorAll('.expand-container').forEach(c => c.classList.remove('insight-open'));
+            if (!isOpen) el.classList.add('insight-open');
+        }
+
+        function toggleRigor(cb) {
+            document.querySelectorAll('.rpg-window').forEach(c => {
+                if(cb.checked) c.classList.add('rigor-active');
+                else c.classList.remove('rigor-active');
+            });
+        }
+
+        // R² Animation Observer
+        const observer = new IntersectionObserver((entries) => {
+            if(entries[0].isIntersecting) {
+                let start = 0; const end = 16.7;
+                const startTime = performance.now();
+                function u(now) {
+                    const progress = Math.min((now - startTime) / 2000, 1);
+                    document.getElementById('r2-val').innerText = (progress * end).toFixed(1) + "%";
+                    if(progress < 1) requestAnimationFrame(u);
+                }
+                requestAnimationFrame(u);
+                observer.disconnect();
+            }
+        }, { threshold: 0.5 });
+        observer.observe(document.getElementById('work'));
+
+        // LaTeX Injection logic
+        window.onload = () => {
+            const formulas = [
+                'R(T) = \\sum (\\mu^* - \\mu_{a_t})', 
+                'S(t|x) = e^{-\\int h(u)du}', 
+                'h(t) = \\lim \\frac{P(t \\le T < t+\\Delta t | T \\ge t)}{\\Delta t}',
+                '\\sigma(QK^T/\\sqrt{d})',
+                '\\mathcal{L} = \\mathbb{E}[\\log P(y|x)]'
+            ];
+            const container = document.getElementById('phd-math');
+            for(let i=0; i<45; i++) {
+                const div = document.createElement('div');
+                div.className = 'math-item';
+                div.innerHTML = katex.renderToString(formulas[i % formulas.length]);
+                div.style.left = Math.random() * 92 + '%';
+                div.style.top = Math.random() * 92 + '%';
+                div.style.transform = `rotate(${Math.random() * 40 - 20}deg)`;
+                container.appendChild(div);
+            }
+        };
+    </script>
+</body>
+</html>
